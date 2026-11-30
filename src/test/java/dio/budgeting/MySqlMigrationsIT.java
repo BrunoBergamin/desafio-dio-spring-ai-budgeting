@@ -61,8 +61,9 @@ class MySqlMigrationsIT {
         var info = flyway.info();
 
         assertThat(info.pending()).isEmpty();
-        assertThat(info.applied()).hasSizeGreaterThanOrEqualTo(8);
-        assertThat(info.current().getVersion().getVersion()).isEqualTo("8");
+        assertThat(info.applied()).hasSizeGreaterThanOrEqualTo(9);
+        // V9: idioma da conta (pt/en)
+        assertThat(info.current().getVersion().getVersion()).isEqualTo("9");
     }
 
     @Test
