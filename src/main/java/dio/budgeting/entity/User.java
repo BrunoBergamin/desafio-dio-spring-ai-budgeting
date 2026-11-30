@@ -35,6 +35,11 @@ public class User {
     @Column(unique = true, length = 20)
     private String phone;
 
+    /** Idioma em que a Lumi conversa e a tela aparece (V9). */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 2)
+    private Language language = Language.PT;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -42,10 +47,19 @@ public class User {
         this.phone = phone;
     }
 
+    public void changeLanguage(Language language) {
+        this.language = language == null ? Language.PT : language;
+    }
+
     public User(String name, String email, String passwordHash) {
+        this(name, email, passwordHash, Language.PT);
+    }
+
+    public User(String name, String email, String passwordHash, Language language) {
         this.name = name;
         this.email = email;
         this.passwordHash = passwordHash;
+        changeLanguage(language);
     }
 
     @PrePersist

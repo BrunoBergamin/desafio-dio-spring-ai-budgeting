@@ -1,7 +1,10 @@
 package dio.budgeting.service;
 
+import dio.budgeting.entity.Language;
+import dio.budgeting.entity.User;
 import dio.budgeting.exception.BusinessException;
 import dio.budgeting.exception.FeatureUnavailableException;
+import dio.budgeting.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,9 +12,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.audio.tts.TextToSpeechModel;
+import org.springframework.ai.openai.OpenAiAudioTranscriptionOptions;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,16 +39,19 @@ class AssistantServiceTest {
     @Mock
     ObjectProvider<TextToSpeechModel> textToSpeechProvider;
 
+    @Mock
+    UserRepository userRepository;
+
     AssistantService service;
 
     @BeforeEach
     void setUp() {
-        service = new AssistantService(lumiChat, transcriptionModel, textToSpeechProvider);
+        service = new AssistantService(lumiChat, transcriptionModel, textToSpeechProvider, userRepository);
     }
 
     @Test
     void should_scopeConversationToTheUser_when_chatting() {
-        when(lumiChat.answer(USER, USER + ":principal", "oi")).thenReturn("Oi!");
+        when(lumiChat.answer(USER, Language.PT, USER + ":principal", "oi")).thenReturn("Oi!");
 
         var response = service.chat(USER, "principal", "oi");
 
@@ -53,7 +61,7 @@ class AssistantServiceTest {
 
     @Test
     void should_useDefaultConversation_when_idIsMissing() {
-        when(lumiChat.answer(USER, USER + ":default", "oi")).thenReturn("Oi!");
+        when(lumiChat.answer(USER, Language.PT, USER + ":default", "oi")).thenReturn("Oi!");
 
         assertThat(service.chat(USER, null, "oi").conversationId()).isEqualTo("default");
     }
@@ -61,13 +69,13 @@ class AssistantServiceTest {
     @Test
     void should_isolateConversations_when_usersAreDifferent() {
         var other = UUID.randomUUID();
-        when(lumiChat.answer(any(), any(), any())).thenReturn("ok");
+        when(lumiChat.answer(any(), any(), any(), any())).thenReturn("ok");
 
         service.chat(USER, "x", "oi");
         service.chat(other, "x", "oi");
 
-        verify(lumiChat).answer(USER, USER + ":x", "oi");
-        verify(lumiChat).answer(other, other + ":x", "oi");
+        verify(lumiChat).answer(USER, Language.PT, USER + ":x", "oi");
+        verify(lumiChat).answer(other, Language.PT, other + ":x", "oi");
     }
 
     @Test
@@ -126,12 +134,37 @@ class AssistantServiceTest {
     @Test
     void should_sendTranscriptionToLumi_when_audioIsValid() {
         when(transcriptionModel.transcribe(any())).thenReturn(" Gastei 80 reais no mercado. ");
-        when(lumiChat.answer(USER, USER + ":default", "Gastei 80 reais no mercado.")).thenReturn("Registrei.");
+        when(lumiChat.answer(USER, Language.PT, USER + ":default", "Gastei 80 reais no mercado.")).thenReturn("Registrei.");
 
         var response = service.voiceToText(USER, null, audio());
 
         assertThat(response.transcription()).isEqualTo("Gastei 80 reais no mercado.");
         assertThat(response.answer()).isEqualTo("Registrei.");
+    }
+
+    @Test
+    void should_answerInEnglish_when_accountLanguageIsEnglish() {
+        when(userRepository.findById(USER)).thenReturn(Optional.of(new User("Alex", "alex@email.com", "hash", Language.EN)));
+        when(lumiChat.answer(USER, Language.EN, USER + ":default", "I spent 20 dollars on lunch")).thenReturn("Saved.");
+
+        assertThat(service.chat(USER, null, "I spent 20 dollars on lunch").answer()).isEqualTo("Saved.");
+    }
+
+    @Test
+    void should_keepTheDefaultModel_when_transcriptionLanguageChanges() {
+        var defaults = OpenAiAudioTranscriptionOptions.builder()
+                .model("whisper-large-v3-turbo")
+                .language("pt")
+                .prompt("dica em portugues")
+                .temperature(0f)
+                .build();
+
+        var english = AssistantService.optionsFor(defaults, Language.EN);
+
+        assertThat(english.getModel()).isEqualTo("whisper-large-v3-turbo");
+        assertThat(english.getLanguage()).isEqualTo("en");
+        assertThat(english.getPrompt()).contains("English audio");
+        assertThat(english.getTemperature()).isZero();
     }
 
     private MockMultipartFile audio() {

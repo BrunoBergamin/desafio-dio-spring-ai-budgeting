@@ -1,12 +1,16 @@
-import type { Category, ExpenseCategory, IncomeCategory, TransactionType } from '../api/types';
+import type { BudgetStatus, Category, ExpenseCategory, GoalStatus, IncomeCategory, TransactionType } from '../api/types';
+import { getLang, locale, tr } from '../i18n/language';
 
+/** Portugues mostra reais e ingles mostra dolares: a conta em ingles e outra conta, com valores em dolar. */
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
-export const money = (value: number) => brl.format(value);
+export const money = (value: number) => (getLang() === 'en' ? usd : brl).format(value);
 
+/** "29/11/2026" em portugues, "11/29/2026" em ingles. */
 export const shortDate = (iso: string) => {
   const [y, m, d] = iso.split('-');
-  return `${d}/${m}/${y}`;
+  return getLang() === 'en' ? `${m}/${d}/${y}` : `${d}/${m}/${y}`;
 };
 
 /** Data local em ISO (AAAA-MM-DD), sem o deslocamento de fuso do toISOString. */
@@ -32,42 +36,58 @@ export const shiftMonth = (month: string, delta: number) => {
 
 export const monthLabel = (month: string) => {
   const [y, m] = month.split('-').map(Number);
-  const label = new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  return label.charAt(0).toUpperCase() + label.slice(1); // "Setembro de 2026"
+  const label = new Date(y, m - 1, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+  return label.charAt(0).toUpperCase() + label.slice(1); // "Setembro de 2026" / "September 2026"
 };
 
-export const timeNow = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+export const timeNow = () => new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+
+/** Hora de uma data ISO ("14:05" / "02:05 PM"). */
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 export const percentDelta = (current: number, previous: number) =>
   previous === 0 ? null : Math.round(((current - previous) / previous) * 100);
 
-export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string; emoji: string }[] = [
-  { value: 'GROCERIES', label: 'Mercado', emoji: '🛒' },
-  { value: 'RESTAURANT', label: 'Restaurantes e delivery', emoji: '🍕' },
-  { value: 'PHARMA', label: 'Farmácia e saúde', emoji: '💊' },
-  { value: 'HOUSING', label: 'Moradia e contas de casa', emoji: '🏠' },
-  { value: 'TRANSPORT', label: 'Transporte', emoji: '🚌' },
-  { value: 'AUTO', label: 'Carro e combustível', emoji: '🚗' },
-  { value: 'SUBSCRIPTIONS', label: 'Assinaturas e streaming', emoji: '📺' },
-  { value: 'CLOTHING', label: 'Roupas e acessórios', emoji: '👕' },
-  { value: 'PERSONAL_CARE', label: 'Beleza e cuidados pessoais', emoji: '💇' },
-  { value: 'LEISURE', label: 'Lazer', emoji: '🎬' },
-  { value: 'EDUCATION', label: 'Educação', emoji: '📚' },
-  { value: 'PETS', label: 'Pets', emoji: '🐶' },
-  { value: 'TRAVEL', label: 'Viagem', emoji: '✈️' },
-  { value: 'GIFTS', label: 'Presentes e doações', emoji: '🎁' },
-  { value: 'TAXES', label: 'Impostos e taxas', emoji: '🏛️' },
-  { value: 'OTHER', label: 'Outros', emoji: '🧾' },
+interface CategoryOption<C extends Category> {
+  value: C;
+  /** Nome no idioma atual (calculado na hora em que e lido). */
+  readonly label: string;
+  emoji: string;
+}
+
+const cat = <C extends Category>(value: C, pt: string, en: string, emoji: string): CategoryOption<C> => ({
+  value,
+  get label() { return tr(pt, en); },
+  emoji,
+});
+
+export const EXPENSE_CATEGORIES: CategoryOption<ExpenseCategory>[] = [
+  cat('GROCERIES', 'Mercado', 'Groceries', '🛒'),
+  cat('RESTAURANT', 'Restaurantes e delivery', 'Restaurants and delivery', '🍕'),
+  cat('PHARMA', 'Farmácia e saúde', 'Pharmacy and health', '💊'),
+  cat('HOUSING', 'Moradia e contas de casa', 'Housing and utilities', '🏠'),
+  cat('TRANSPORT', 'Transporte', 'Transportation', '🚌'),
+  cat('AUTO', 'Carro e combustível', 'Car and gas', '🚗'),
+  cat('SUBSCRIPTIONS', 'Assinaturas e streaming', 'Subscriptions and streaming', '📺'),
+  cat('CLOTHING', 'Roupas e acessórios', 'Clothing and accessories', '👕'),
+  cat('PERSONAL_CARE', 'Beleza e cuidados pessoais', 'Beauty and personal care', '💇'),
+  cat('LEISURE', 'Lazer', 'Leisure', '🎬'),
+  cat('EDUCATION', 'Educação', 'Education', '📚'),
+  cat('PETS', 'Pets', 'Pets', '🐶'),
+  cat('TRAVEL', 'Viagem', 'Travel', '✈️'),
+  cat('GIFTS', 'Presentes e doações', 'Gifts and donations', '🎁'),
+  cat('TAXES', 'Impostos e taxas', 'Taxes and fees', '🏛️'),
+  cat('OTHER', 'Outros', 'Other', '🧾'),
 ];
 
-export const INCOME_CATEGORIES: { value: IncomeCategory; label: string; emoji: string }[] = [
-  { value: 'SALARY', label: 'Salário', emoji: '💰' },
-  { value: 'FREELANCE', label: 'Freelance e bicos', emoji: '🧑‍💻' },
-  { value: 'INVESTMENTS', label: 'Rendimentos e investimentos', emoji: '📈' },
-  { value: 'OTHER_INCOME', label: 'Outras receitas', emoji: '💵' },
+export const INCOME_CATEGORIES: CategoryOption<IncomeCategory>[] = [
+  cat('SALARY', 'Salário', 'Salary', '💰'),
+  cat('FREELANCE', 'Freelance e bicos', 'Freelance and side gigs', '🧑‍💻'),
+  cat('INVESTMENTS', 'Rendimentos e investimentos', 'Interest and investments', '📈'),
+  cat('OTHER_INCOME', 'Outras receitas', 'Other income', '💵'),
 ];
 
-export const CATEGORIES: { value: Category; label: string; emoji: string }[] = [
+export const CATEGORIES: CategoryOption<Category>[] = [
   ...EXPENSE_CATEGORIES,
   ...INCOME_CATEGORIES,
 ];
@@ -78,6 +98,10 @@ export const categoriesOf = (type: TransactionType) =>
 
 export const categoryEmoji = (category: Category) =>
   CATEGORIES.find((c) => c.value === category)?.emoji ?? '🧾';
+
+/** Nome da categoria no idioma da tela (o servidor manda o rotulo sempre em portugues). */
+export const categoryLabel = (category: Category) =>
+  CATEGORIES.find((c) => c.value === category)?.label ?? category;
 
 /** Cores fixas por categoria, para o grafico e as etiquetas ficarem consistentes. */
 export const CATEGORY_COLORS: Record<Category, string> = {
@@ -106,4 +130,27 @@ export const CATEGORY_COLORS: Record<Category, string> = {
 /** Aceita o que o Whisper aceita, inclusive os .ogg/.opus das notas de voz do WhatsApp. */
 export const AUDIO_ACCEPT = 'audio/*,.ogg,.opus,.oga,.m4a,.mp3,.wav,.webm,.mp4,.flac';
 
-export const parseMoney = (value: string) => Number(value.replace(/\./g, '').replace(',', '.'));
+/** Valor para um campo de texto editavel: "80,5" em portugues, "80.5" em ingles. */
+export const moneyInput = (value: number) => (getLang() === 'en' ? String(value) : String(value).replace('.', ','));
+
+/** "1.234,56" em portugues; "1,234.56" em ingles. */
+export const parseMoney = (value: string) =>
+  getLang() === 'en'
+    ? Number(value.replace(/,/g, ''))
+    : Number(value.replace(/\./g, '').replace(',', '.'));
+
+const GOAL_STATUS: Record<GoalStatus, [string, string]> = {
+  IN_PROGRESS: ['Em andamento', 'In progress'],
+  COMPLETED: ['Concluída', 'Completed'],
+  OVERDUE: ['Prazo vencido', 'Past the deadline'],
+};
+
+const BUDGET_STATUS: Record<BudgetStatus, [string, string]> = {
+  OK: ['Dentro do limite', 'Within the limit'],
+  WARNING: ['Atenção: perto do limite', 'Heads up: close to the limit'],
+  EXCEEDED: ['Limite estourado', 'Over the limit'],
+};
+
+/** Status traduzidos na tela (o servidor manda o rotulo em portugues). */
+export const goalStatusLabel = (status: GoalStatus) => tr(...GOAL_STATUS[status]);
+export const budgetStatusLabel = (status: BudgetStatus) => tr(...BUDGET_STATUS[status]);

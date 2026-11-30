@@ -17,6 +17,8 @@ export interface UserResponse {
   name: string;
   email: string;
   phone?: string | null;
+  /** Idioma da conta: a Lumi conversa nele e a tela mostra reais (pt) ou dólares (en). */
+  language?: 'pt' | 'en';
 }
 
 export interface WhatsAppConnection {

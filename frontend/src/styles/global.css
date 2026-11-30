@@ -280,3 +280,14 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- idioma e voz ---------- */
+.lang-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 99px; overflow: hidden; }
+.lang-switch button { padding: 0.25rem 0.6rem; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.03em; background: transparent; border: 0; color: var(--text-2); cursor: pointer; }
+.lang-switch button:hover:not(:disabled) { background: var(--surface-2); }
+.lang-switch button.active { background: var(--accent); color: #fff; }
+.lang-switch button:disabled { cursor: wait; }
+.auth-hero .lang-switch { margin-top: 1rem; }
+.row-gap { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
+.bubble-speak { margin-left: 0.35rem; padding: 0 0.15rem; background: transparent; border: 0; cursor: pointer; font-size: 0.8rem; opacity: 0.8; }
+.bubble-speak:hover { opacity: 1; }

@@ -5,7 +5,11 @@ import { transactionsApi } from '../api/endpoints';
 import { useCreateTransaction, useDeleteTransaction, useTransactions, useUpdateTransaction } from '../hooks/useFinance';
 import { Confirm, EmptyState, Skeleton } from '../ui/primitives';
 import { useToast } from '../ui/Toast';
-import { CATEGORIES, categoriesOf, categoryEmoji, currentMonth, money, monthLabel, monthRange, parseMoney, shiftMonth, shortDate, today } from '../utils/format';
+import { tr } from '../i18n/language';
+import {
+  CATEGORIES, categoriesOf, categoryEmoji, categoryLabel, currentMonth, money, moneyInput, monthLabel, monthRange, parseMoney,
+  shiftMonth, shortDate, today,
+} from '../utils/format';
 
 type Sort = 'date' | 'amount';
 const PAGE_SIZE = 50;
@@ -41,7 +45,7 @@ export function TransactionsPage() {
 
   const items = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const list = (query.data?.content ?? []).filter((t) => !term || t.description.toLowerCase().includes(term) || t.categoryLabel.toLowerCase().includes(term));
+    const list = (query.data?.content ?? []).filter((t) => !term || t.description.toLowerCase().includes(term) || categoryLabel(t.category).toLowerCase().includes(term));
     return sort === 'amount' ? [...list].sort((a, b) => b.amount - a.amount) : list;
   }, [query.data, search, sort]);
   // Saldo do que esta na tela: receita entra somando, gasto subtraindo
@@ -55,11 +59,11 @@ export function TransactionsPage() {
       const body = { description: form.description, amount: parseMoney(form.amount), category: form.category, date: form.date };
       if (editing) {
         await update.mutateAsync({ id: editing.id, body });
-        notify('success', 'Lançamento atualizado.');
+        notify('success', tr('Lançamento atualizado.', 'Transaction updated.'));
         setEditing(null);
       } else {
         await create.mutateAsync(body);
-        notify('success', `${money(body.amount)} registrado em ${CATEGORIES.find((c) => c.value === body.category)?.label}.`);
+        notify('success', tr(`${money(body.amount)} registrado em ${categoryLabel(body.category)}.`, `${money(body.amount)} saved under ${categoryLabel(body.category)}.`));
       }
       setForm({ description: '', amount: '', category: form.category, date: today(), type: form.type });
     } catch (err) {
@@ -69,7 +73,7 @@ export function TransactionsPage() {
 
   const startEdit = (t: TransactionResponse) => {
     setEditing(t);
-    setForm({ description: t.description, amount: String(t.amount).replace('.', ','), category: t.category, date: t.date, type: t.type });
+    setForm({ description: t.description, amount: moneyInput(t.amount), category: t.category, date: t.date, type: t.type });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -80,10 +84,10 @@ export function TransactionsPage() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = allTime ? 'lancamentos.csv' : `lancamentos-${month}.csv`;
+      link.download = allTime ? tr('lancamentos.csv', 'transactions.csv') : tr(`lancamentos-${month}.csv`, `transactions-${month}.csv`);
       link.click();
       URL.revokeObjectURL(url);
-      notify('success', 'CSV baixado. Abre direto no Excel.');
+      notify('success', tr('CSV baixado. Abre direto no Excel.', 'CSV downloaded. It opens right in Excel.'));
     } catch (err) {
       notify('error', errorMessage(err));
     }
@@ -93,7 +97,7 @@ export function TransactionsPage() {
     if (!removing) return;
     try {
       await remove.mutateAsync(removing.id);
-      notify('success', 'Lançamento removido.');
+      notify('success', tr('Lançamento removido.', 'Transaction removed.'));
     } catch (err) {
       notify('error', errorMessage(err));
     } finally {
@@ -105,81 +109,90 @@ export function TransactionsPage() {
     <div className="grid-two">
       <section className="card">
         <div className="card-head">
-          <h2>{editing ? 'Editar lançamento' : form.type === 'INCOME' ? 'Nova receita' : 'Novo gasto'}</h2>
-          {editing && <button className="btn ghost small" onClick={() => { setEditing(null); setForm({ description: '', amount: '', category: 'GROCERIES', date: today(), type: 'EXPENSE' }); }}>cancelar</button>}
+          <h2>{editing ? tr('Editar lançamento', 'Edit transaction') : form.type === 'INCOME' ? tr('Nova receita', 'New income') : tr('Novo gasto', 'New expense')}</h2>
+          {editing && <button className="btn ghost small" onClick={() => { setEditing(null); setForm({ description: '', amount: '', category: 'GROCERIES', date: today(), type: 'EXPENSE' }); }}>{tr('cancelar', 'cancel')}</button>}
         </div>
         <form className="form" onSubmit={submit}>
-          <div className="segmented" role="group" aria-label="tipo do lançamento">
+          <div className="segmented" role="group" aria-label={tr('tipo do lançamento', 'transaction type')}>
             <button type="button" className={form.type === 'EXPENSE' ? 'active' : ''}
-                    aria-pressed={form.type === 'EXPENSE'} onClick={() => changeFormType('EXPENSE')}>Gasto</button>
+                    aria-pressed={form.type === 'EXPENSE'} onClick={() => changeFormType('EXPENSE')}>{tr('Gasto', 'Expense')}</button>
             <button type="button" className={form.type === 'INCOME' ? 'active' : ''}
-                    aria-pressed={form.type === 'INCOME'} onClick={() => changeFormType('INCOME')}>Receita</button>
+                    aria-pressed={form.type === 'INCOME'} onClick={() => changeFormType('INCOME')}>{tr('Receita', 'Income')}</button>
           </div>
           <label>
-            Descrição
-            <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required maxLength={120} placeholder="ex.: almoço com a equipe" />
+            {tr('Descrição', 'Description')}
+            <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required maxLength={120}
+                   placeholder={tr('ex.: almoço com a equipe', 'e.g. lunch with the team')} />
           </label>
           <div className="row">
             <label>
-              Valor (R$)
-              <input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required placeholder="0,00" />
+              {tr('Valor (R$)', 'Amount ($)')}
+              <input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required placeholder={tr('0,00', '0.00')} />
             </label>
             <label>
-              Data
+              {tr('Data', 'Date')}
               <input type="date" value={form.date} max={today()} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
             </label>
           </div>
           <label>
-            Categoria
+            {tr('Categoria', 'Category')}
             <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as Category })}>
               {categoriesOf(form.type).map((c) => <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>)}
             </select>
           </label>
           <button className="btn primary" disabled={create.isPending || update.isPending}>
-            {create.isPending || update.isPending ? 'Salvando…' : editing ? 'Salvar alterações' : form.type === 'INCOME' ? 'Salvar receita' : 'Salvar gasto'}
+            {create.isPending || update.isPending
+              ? tr('Salvando…', 'Saving…')
+              : editing ? tr('Salvar alterações', 'Save changes') : form.type === 'INCOME' ? tr('Salvar receita', 'Save income') : tr('Salvar gasto', 'Save expense')}
           </button>
         </form>
       </section>
 
       <section className="card">
         <div className="card-head">
-          <h2>Lançamentos</h2>
+          <h2>{tr('Lançamentos', 'Transactions')}</h2>
           <span className={`total ${total < 0 ? 'negative' : ''}`}
-                title={totalPages > 1 ? 'saldo só desta página' : 'receitas menos gastos do que está listado'}>
-            {money(total)}{totalPages > 1 && <small className="muted"> nesta página</small>}
+                title={totalPages > 1 ? tr('saldo só desta página', 'balance of this page only') : tr('receitas menos gastos do que está listado', 'income minus expenses of what is listed')}>
+            {money(total)}{totalPages > 1 && <small className="muted"> {tr('nesta página', 'on this page')}</small>}
           </span>
         </div>
         <div className="toolbar">
           <div className="month-nav">
-            <button className="btn ghost icon" onClick={() => goToMonth(shiftMonth(month, -1))} aria-label="mês anterior" disabled={allTime}>‹</button>
-            <span className="month-label">{allTime ? 'todo o período' : monthLabel(month)}</span>
-            <button className="btn ghost icon" onClick={() => goToMonth(shiftMonth(month, 1))} aria-label="próximo mês" disabled={allTime || month === currentMonth()}>›</button>
+            <button className="btn ghost icon" onClick={() => goToMonth(shiftMonth(month, -1))} aria-label={tr('mês anterior', 'previous month')} disabled={allTime}>‹</button>
+            <span className="month-label">{allTime ? tr('todo o período', 'all time') : monthLabel(month)}</span>
+            <button className="btn ghost icon" onClick={() => goToMonth(shiftMonth(month, 1))} aria-label={tr('próximo mês', 'next month')} disabled={allTime || month === currentMonth()}>›</button>
           </div>
-          <label className="check"><input type="checkbox" checked={allTime} onChange={(e) => toggleAllTime(e.target.checked)} /> tudo</label>
-          <select value={kind} onChange={(e) => changeKind(e.target.value as TransactionType | '')} aria-label="filtrar por tipo">
-            <option value="">gastos e receitas</option>
-            <option value="EXPENSE">só gastos</option>
-            <option value="INCOME">só receitas</option>
+          <label className="check"><input type="checkbox" checked={allTime} onChange={(e) => toggleAllTime(e.target.checked)} /> {tr('tudo', 'all')}</label>
+          <select value={kind} onChange={(e) => changeKind(e.target.value as TransactionType | '')} aria-label={tr('filtrar por tipo', 'filter by type')}>
+            <option value="">{tr('gastos e receitas', 'expenses and income')}</option>
+            <option value="EXPENSE">{tr('só gastos', 'expenses only')}</option>
+            <option value="INCOME">{tr('só receitas', 'income only')}</option>
           </select>
-          <select value={filter} onChange={(e) => changeFilter(e.target.value as Category | '')} aria-label="filtrar por categoria">
-            <option value="">todas as categorias</option>
+          <select value={filter} onChange={(e) => changeFilter(e.target.value as Category | '')} aria-label={tr('filtrar por categoria', 'filter by category')}>
+            <option value="">{tr('todas as categorias', 'all categories')}</option>
             {(kind ? categoriesOf(kind) : CATEGORIES).map((c) => <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>)}
           </select>
-          <input className="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="buscar…" aria-label="buscar" />
-          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="ordenar">
-            <option value="date">mais recentes</option>
-            <option value="amount">maior valor</option>
+          <input className="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('buscar…', 'search…')} aria-label={tr('buscar', 'search')} />
+          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label={tr('ordenar', 'sort')}>
+            <option value="date">{tr('mais recentes', 'newest first')}</option>
+            <option value="amount">{tr('maior valor', 'highest amount')}</option>
           </select>
           <button type="button" className="btn ghost small" onClick={exportCsv}>⬇ CSV</button>
         </div>
 
         {query.isLoading ? <Skeleton lines={6} /> : items.length === 0 ? (
-          <EmptyState icon="🧾" title="Nada por aqui" hint={search ? 'Nenhum lançamento bate com a busca.' : 'Registre o primeiro lançamento ao lado ou fale com a Lumi.'} />
+          <EmptyState icon="🧾" title={tr('Nada por aqui', 'Nothing here')}
+                      hint={search
+                        ? tr('Nenhum lançamento bate com a busca.', 'No transaction matches the search.')
+                        : tr('Registre o primeiro lançamento ao lado ou fale com a Lumi.', 'Add the first transaction on the side or talk to Lumi.')} />
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>Data</th><th>Descrição</th><th>Categoria</th><th className="num">Valor</th><th className="num">Ações</th></tr>
+                <tr>
+                  <th>{tr('Data', 'Date')}</th><th>{tr('Descrição', 'Description')}</th><th>{tr('Categoria', 'Category')}</th>
+                  <th className="num">{tr('Valor', 'Amount')}</th><th className="num">{tr('Ações', 'Actions')}</th>
+                </tr>
               </thead>
               <tbody>
                 {items.map((t) => (
@@ -187,30 +200,32 @@ export function TransactionsPage() {
                     <td className="nowrap">{shortDate(t.date)}</td>
                     <td>
                       {t.description}
-                      {t.recurringId && <span className="pill inline" title="lançamento de uma conta fixa">🔁</span>}
+                      {t.recurringId && <span className="pill inline" title={tr('lançamento de uma conta fixa', 'from a recurring bill')}>🔁</span>}
                     </td>
-                    <td className="nowrap"><span aria-hidden>{categoryEmoji(t.category)}</span> {t.categoryLabel}</td>
+                    <td className="nowrap"><span aria-hidden>{categoryEmoji(t.category)}</span> {categoryLabel(t.category)}</td>
                     <td className={`num ${t.type === 'INCOME' ? 'income' : ''}`}>{t.type === 'INCOME' ? '+' : ''}{money(t.amount)}</td>
                     <td className="num nowrap">
-                      <button className="btn ghost small" onClick={() => startEdit(t)} aria-label={`editar ${t.description}`}>✎</button>
-                      <button className="btn ghost small" onClick={() => setRemoving(t)} aria-label={`remover ${t.description}`}>✕</button>
+                      <button className="btn ghost small" onClick={() => startEdit(t)} aria-label={tr(`editar ${t.description}`, `edit ${t.description}`)}>✎</button>
+                      <button className="btn ghost small" onClick={() => setRemoving(t)} aria-label={tr(`remover ${t.description}`, `remove ${t.description}`)}>✕</button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {totalPages > 1 && (
-              <nav className="pager" aria-label="paginação">
-                <button className="btn ghost small" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0 || query.isFetching}>‹ anterior</button>
-                <span className="muted small">página {page + 1} de {totalPages} · {totalElements} lançamentos</span>
-                <button className="btn ghost small" onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1 || query.isFetching}>próxima ›</button>
+              <nav className="pager" aria-label={tr('paginação', 'pagination')}>
+                <button className="btn ghost small" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0 || query.isFetching}>‹ {tr('anterior', 'previous')}</button>
+                <span className="muted small">
+                  {tr(`página ${page + 1} de ${totalPages} · ${totalElements} lançamentos`, `page ${page + 1} of ${totalPages} · ${totalElements} transactions`)}
+                </span>
+                <button className="btn ghost small" onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1 || query.isFetching}>{tr('próxima', 'next')} ›</button>
               </nav>
             )}
           </div>
         )}
       </section>
 
-      <Confirm open={!!removing} title="Remover este lançamento?" danger
+      <Confirm open={!!removing} title={tr('Remover este lançamento?', 'Remove this transaction?')} danger
                text={removing ? `${removing.description} · ${money(removing.amount)} · ${shortDate(removing.date)}` : ''}
                onCancel={() => setRemoving(null)} onConfirm={confirmRemove} />
     </div>

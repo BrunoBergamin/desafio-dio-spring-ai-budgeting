@@ -1,5 +1,6 @@
 package dio.budgeting.dto.request;
 
+import dio.budgeting.entity.Language;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -20,6 +21,13 @@ public record RegisterRequest(
         @Schema(example = "senha-forte-123")
         @NotBlank(message = "a senha é obrigatória")
         @Size(min = 8, max = 72, message = "a senha deve ter entre 8 e 72 caracteres")
-        String password
+        String password,
+
+        @Schema(description = "Idioma da conta: pt (padrão) ou en", example = "pt")
+        Language language
 ) {
+
+    public RegisterRequest(String name, String email, String password) {
+        this(name, email, password, null);
+    }
 }

@@ -1,11 +1,16 @@
 package dio.budgeting.service;
 
 import dio.budgeting.dto.response.AssistantResponse;
+import dio.budgeting.entity.Language;
+import dio.budgeting.entity.User;
 import dio.budgeting.exception.BusinessException;
 import dio.budgeting.exception.FeatureUnavailableException;
+import dio.budgeting.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.audio.tts.TextToSpeechModel;
+import org.springframework.ai.openai.OpenAiAudioTranscriptionModel;
+import org.springframework.ai.openai.OpenAiAudioTranscriptionOptions;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
@@ -25,6 +30,7 @@ public class AssistantService {
     private final LumiChat lumiChat;
     private final TranscriptionModel transcriptionModel;
     private final ObjectProvider<TextToSpeechModel> textToSpeechModel;
+    private final UserRepository userRepository;
 
     /**
      * O text-to-speech é opcional: perfis sem um provedor de voz (ex.: groq) continuam
@@ -32,23 +38,27 @@ public class AssistantService {
      */
     public AssistantService(LumiChat lumiChat,
                             TranscriptionModel transcriptionModel,
-                            ObjectProvider<TextToSpeechModel> textToSpeechModel) {
+                            ObjectProvider<TextToSpeechModel> textToSpeechModel,
+                            UserRepository userRepository) {
         this.lumiChat = lumiChat;
         this.transcriptionModel = transcriptionModel;
         this.textToSpeechModel = textToSpeechModel;
+        this.userRepository = userRepository;
     }
 
     /** Texto -> resposta em texto. Útil para testar o Tool Calling sem precisar gravar áudio. */
     public AssistantResponse chat(UUID userId, String conversationId, String message) {
         var slug = ConversationKey.slug(conversationId);
-        return new AssistantResponse(null, lumiChat.answer(userId, ConversationKey.of(userId, slug), message), slug);
+        var answer = lumiChat.answer(userId, languageOf(userId), ConversationKey.of(userId, slug), message);
+        return new AssistantResponse(null, answer, slug);
     }
 
     /** Áudio -> transcrição + resposta em texto. */
     public AssistantResponse voiceToText(UUID userId, String conversationId, MultipartFile audio) {
         var slug = ConversationKey.slug(conversationId);
-        var transcription = transcribe(audio);
-        var answer = lumiChat.answer(userId, ConversationKey.of(userId, slug), transcription);
+        var language = languageOf(userId);
+        var transcription = transcribe(audio, language);
+        var answer = lumiChat.answer(userId, language, ConversationKey.of(userId, slug), transcription);
         return new AssistantResponse(transcription, answer, slug);
     }
 
@@ -78,8 +88,9 @@ public class AssistantService {
             }
         };
         var slug = ConversationKey.slug(conversationId);
-        var transcription = transcribe(resource, audio.contentType());
-        var answer = lumiChat.answer(userId, ConversationKey.of(userId, slug), transcription);
+        var language = languageOf(userId);
+        var transcription = transcribe(resource, audio.contentType(), language);
+        var answer = lumiChat.answer(userId, language, ConversationKey.of(userId, slug), transcription);
         return new AssistantResponse(transcription, answer, slug);
     }
 
@@ -94,14 +105,19 @@ public class AssistantService {
         lumiChat.forget(ConversationKey.of(userId, ConversationKey.slug(conversationId)));
     }
 
-    private String transcribe(MultipartFile audio) {
+    /** Idioma da conta; conta que nao existe mais (token antigo) conversa em portugues. */
+    private Language languageOf(UUID userId) {
+        return userRepository.findById(userId).map(User::getLanguage).orElse(Language.PT);
+    }
+
+    private String transcribe(MultipartFile audio, Language language) {
         if (audio == null || audio.isEmpty()) {
             throw new BusinessException("envie um arquivo de áudio no campo 'file'");
         }
-        return transcribe(audio.getResource(), audio.getContentType());
+        return transcribe(audio.getResource(), audio.getContentType(), language);
     }
 
-    private String transcribe(Resource audio, String contentType) {
+    private String transcribe(Resource audio, String contentType, Language language) {
         if (contentType != null && !contentType.startsWith("audio/") && !contentType.startsWith("video/")
                 && !contentType.equals("application/octet-stream")) {
             throw new BusinessException("o arquivo enviado não é um áudio (%s)".formatted(contentType));
@@ -109,7 +125,9 @@ public class AssistantService {
 
         String transcription;
         try {
-            transcription = transcriptionModel.transcribe(audio);
+            transcription = transcriptionModel instanceof OpenAiAudioTranscriptionModel whisper
+                    ? whisper.transcribe(audio, optionsFor(whisper.getOptions(), language))
+                    : transcriptionModel.transcribe(audio);
         } catch (RuntimeException e) {
             if (isUnsupportedAudio(e)) {
                 // Acontece, por exemplo, com gravações do Windows salvas como AAC cru dentro de um .m4a
@@ -125,6 +143,19 @@ public class AssistantService {
             throw new BusinessException("não foi possível entender o áudio, tente gravar novamente");
         }
         return transcription.trim();
+    }
+
+    /**
+     * Opcoes da transcricao no idioma da conta. Parte das opcoes padrao (modelo, formato, temperatura) e troca
+     * so a lingua e a dica de contexto: no Spring AI 2.0 as opcoes do pedido substituem o modelo padrao mesmo
+     * quando vem sem modelo, entao um pedido montado do zero iria sem modelo e o provedor recusaria.
+     */
+    static OpenAiAudioTranscriptionOptions optionsFor(OpenAiAudioTranscriptionOptions defaults, Language language) {
+        return OpenAiAudioTranscriptionOptions.builder()
+                .from(defaults)
+                .language(language.code())
+                .prompt(language.transcriptionHint())
+                .build();
     }
 
     /** O provedor responde 400 quando o arquivo não é um áudio que ele consegue decodificar. */

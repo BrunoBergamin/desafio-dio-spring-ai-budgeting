@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
+import { tr } from '../i18n/language';
 
 export function RequireAuth() {
   const { user, loading } = useAuth();
@@ -8,7 +9,7 @@ export function RequireAuth() {
   if (loading) {
     return (
       <div className="center-screen">
-        <div className="spinner" aria-label="carregando" />
+        <div className="spinner" aria-label={tr('carregando', 'loading')} />
       </div>
     );
   }

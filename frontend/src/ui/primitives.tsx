@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { tr } from '../i18n/language';
 
 /** Pecas pequenas e reutilizaveis: skeleton, estado vazio, indicador, confirmacao. */
 
@@ -43,8 +44,8 @@ export function Confirm({ open, title, text, onCancel, onConfirm, danger }: {
         <h3 id="confirm-title">{title}</h3>
         <p className="muted">{text}</p>
         <div className="modal-actions">
-          <button className="btn ghost" onClick={onCancel}>Cancelar</button>
-          <button className={danger ? 'btn danger' : 'btn primary'} onClick={onConfirm} autoFocus>Confirmar</button>
+          <button className="btn ghost" onClick={onCancel}>{tr('Cancelar', 'Cancel')}</button>
+          <button className={danger ? 'btn danger' : 'btn primary'} onClick={onConfirm} autoFocus>{tr('Confirmar', 'Confirm')}</button>
         </div>
       </div>
     </div>

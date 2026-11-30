@@ -1,5 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 
+// O jsdom diz que o navegador e en-US; os testes de tela foram escritos em portugues.
+// Os testes de ingles trocam o idioma com setLang('en').
+localStorage.setItem('lumi.lang', 'pt');
+
 // jsdom nao implementa ResizeObserver (usado pelo recharts) nem matchMedia (tema)
 class ResizeObserverStub {
   observe() {}

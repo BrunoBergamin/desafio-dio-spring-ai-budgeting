@@ -2,6 +2,7 @@ package dio.budgeting.service;
 
 import dio.budgeting.dto.request.LoginRequest;
 import dio.budgeting.dto.request.RegisterRequest;
+import dio.budgeting.entity.Language;
 import dio.budgeting.entity.User;
 import dio.budgeting.exception.BusinessException;
 import dio.budgeting.exception.InvalidCredentialsException;
@@ -48,6 +49,41 @@ class AuthServiceTest {
         when(jwtService.generate(user)).thenReturn("token-demo");
 
         assertThat(service.demoLogin().token()).isEqualTo("token-demo");
+    }
+
+    @Test
+    void should_issueTokenForTheEnglishDemoAccount_when_languageIsEnglish() {
+        var user = new User("Alex", "demo-en@lumi.local", "hash", Language.EN);
+        when(userRepository.findByEmail("demo-en@lumi.local")).thenReturn(Optional.of(user));
+        when(jwtService.generate(user)).thenReturn("token-en");
+
+        var response = service.demoLogin(Language.EN);
+
+        assertThat(response.token()).isEqualTo("token-en");
+        assertThat(response.user().language()).isEqualTo(Language.EN);
+    }
+
+    @Test
+    void should_saveTheNewLanguage_when_changingIt() {
+        var user = new User("Bruno", "bruno@email.com", "hash");
+        when(userRepository.findById(any())).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+
+        var response = service.changeLanguage(UUID.randomUUID(), Language.EN);
+
+        assertThat(user.getLanguage()).isEqualTo(Language.EN);
+        assertThat(response.language()).isEqualTo(Language.EN);
+    }
+
+    @Test
+    void should_createTheAccountInTheChosenLanguage_when_registering() {
+        when(passwordEncoder.encode(any())).thenReturn("hash");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.register(new RegisterRequest("Alex", "alex@email.com", "senha-forte-123",
+                Language.EN));
+
+        assertThat(response.user().language()).isEqualTo(Language.EN);
     }
 
     @Test

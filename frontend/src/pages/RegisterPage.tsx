@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../api/client';
+import { useLang } from '../i18n/language';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 
 export function RegisterPage() {
   const { user, register } = useAuth();
@@ -11,10 +13,12 @@ export function RegisterPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { t } = useLang();
 
   if (user) return <Navigate to="/painel" replace />;
 
-  const strength = password.length >= 12 ? 'forte' : password.length >= 8 ? 'ok' : 'curta';
+  const strong = password.length >= 12;
+  const strength = strong ? t('forte', 'strong') : password.length >= 8 ? 'ok' : t('curta', 'too short');
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -24,7 +28,7 @@ export function RegisterPage() {
       await register(name, email, password);
       navigate('/painel', { replace: true });
     } catch (err) {
-      setError(errorMessage(err, 'Não foi possível criar a conta.'));
+      setError(errorMessage(err, t('Não foi possível criar a conta.', 'Could not create the account.')));
     } finally {
       setBusy(false);
     }
@@ -34,26 +38,27 @@ export function RegisterPage() {
     <div className="auth-screen">
       <div className="auth-hero">
         <span className="brand-dot big" />
-        <h1>Criar conta</h1>
-        <p className="muted">leva dez segundos</p>
+        <h1>{t('Criar conta', 'Sign up')}</h1>
+        <p className="muted">{t('leva dez segundos', 'it takes ten seconds')}</p>
+        <LanguageSwitch />
       </div>
       <form className="card auth-card" onSubmit={submit}>
         <label>
-          Nome
+          {t('Nome', 'Name')}
           <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} autoComplete="name" autoFocus />
         </label>
         <label>
-          E-mail
+          {t('E-mail', 'Email')}
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         </label>
         <label>
-          Senha <span className="muted small">(mínimo 8 caracteres) {password && <span className={`pill ${strength === 'forte' ? 'ok' : ''}`}>{strength}</span>}</span>
+          {t('Senha', 'Password')} <span className="muted small">{t('(mínimo 8 caracteres)', '(at least 8 characters)')} {password && <span className={`pill ${strong ? 'ok' : ''}`}>{strength}</span>}</span>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} maxLength={72} autoComplete="new-password" />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn primary" disabled={busy}>{busy ? 'Criando…' : 'Criar conta'}</button>
+        <button className="btn primary" disabled={busy}>{busy ? t('Criando…', 'Creating…') : t('Criar conta', 'Sign up')}</button>
         <p className="muted small center">
-          Já tem conta? <Link to="/login">Entrar</Link>
+          {t('Já tem conta?', 'Already have an account?')} <Link to="/login">{t('Entrar', 'Log in')}</Link>
         </p>
       </form>
     </div>
