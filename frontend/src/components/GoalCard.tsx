@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { SavingsGoalResponse } from '../api/types';
 import { ProgressBar } from './ProgressBar';
-import { money, parseMoney, shortDate } from '../utils/format';
+import { goalStatusLabel, money, parseMoney, shortDate } from '../utils/format';
+import { tr } from '../i18n/language';
 
 interface Props {
   goal: SavingsGoalResponse;
@@ -33,33 +34,34 @@ export function GoalCard({ goal, onDeposit, onRemove }: Props) {
       <div className="budget-head">
         <span className="budget-title">🏦 {goal.name}</span>
         <span className="budget-values">
-          {money(goal.savedAmount)} <span className="muted">de {money(goal.targetAmount)}</span>
+          {money(goal.savedAmount)} <span className="muted">{tr('de', 'of')} {money(goal.targetAmount)}</span>
         </span>
       </div>
 
       <ProgressBar percentage={goal.percentage} tone={tone}
-                   label={`${goal.name}: ${goal.percentage}% guardado`} />
+                   label={tr(`${goal.name}: ${goal.percentage}% guardado`, `${goal.name}: ${goal.percentage}% saved`)} />
 
       <div className="budget-foot">
-        <span className="pill">{goal.statusLabel} · {goal.percentage.toFixed(0)}%</span>
+        <span className="pill">{goalStatusLabel(goal.status)} · {goal.percentage.toFixed(0)}%</span>
         <span className="muted small">
           {goal.status === 'COMPLETED'
-            ? 'alvo alcançado'
-            : `faltam ${money(goal.remaining)}${goal.deadline ? ` até ${shortDate(goal.deadline)}` : ''}`}
+            ? tr('alvo alcançado', 'goal reached')
+            : tr(`faltam ${money(goal.remaining)}${goal.deadline ? ` até ${shortDate(goal.deadline)}` : ''}`,
+              `${money(goal.remaining)} to go${goal.deadline ? ` by ${shortDate(goal.deadline)}` : ''}`)}
         </span>
       </div>
 
       {goal.suggestedMonthly != null && (
-        <p className="muted small">Para chegar no prazo: cerca de {money(goal.suggestedMonthly)} por mês.</p>
+        <p className="muted small">{tr(`Para chegar no prazo: cerca de ${money(goal.suggestedMonthly)} por mês.`, `To make the deadline: about ${money(goal.suggestedMonthly)} a month.`)}</p>
       )}
 
       <div className="row-inline">
-        <input className="input-sm" inputMode="decimal" value={amount} placeholder="guardar R$"
-               aria-label={`guardar dinheiro na meta ${goal.name}`}
+        <input className="input-sm" inputMode="decimal" value={amount} placeholder={tr('guardar R$', 'save $')}
+               aria-label={tr(`guardar dinheiro na meta ${goal.name}`, `save money for ${goal.name}`)}
                onChange={(e) => setAmount(e.target.value)}
                onKeyDown={(e) => { if (e.key === 'Enter') deposit(); }} />
-        <button className="btn primary small" onClick={deposit} disabled={saving || !amount}>guardar</button>
-        <button className="btn ghost small" onClick={onRemove} aria-label={`remover a meta ${goal.name}`}>remover</button>
+        <button className="btn primary small" onClick={deposit} disabled={saving || !amount}>{tr('guardar', 'save')}</button>
+        <button className="btn ghost small" onClick={onRemove} aria-label={tr(`remover a meta ${goal.name}`, `remove the ${goal.name} goal`)}>{tr('remover', 'remove')}</button>
       </div>
     </div>
   );

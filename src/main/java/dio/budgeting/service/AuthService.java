@@ -4,6 +4,7 @@ import dio.budgeting.dto.request.LoginRequest;
 import dio.budgeting.dto.request.RegisterRequest;
 import dio.budgeting.dto.response.AuthResponse;
 import dio.budgeting.dto.response.UserResponse;
+import dio.budgeting.entity.Language;
 import dio.budgeting.entity.User;
 import dio.budgeting.exception.BusinessException;
 import dio.budgeting.exception.InvalidCredentialsException;
@@ -41,7 +42,8 @@ public class AuthService {
         if (userRepository.existsByEmail(email)) {
             throw new BusinessException("já existe uma conta com esse e-mail");
         }
-        var user = userRepository.save(new User(request.name().trim(), email, passwordEncoder.encode(request.password())));
+        var user = userRepository.save(new User(request.name().trim(), email,
+                passwordEncoder.encode(request.password()), request.language()));
         log.info("Usuário cadastrado: id={} email={}", user.getId(), user.getEmail());
         return issue(user);
     }
@@ -59,15 +61,34 @@ public class AuthService {
         return issue(user);
     }
 
-    /** Modo demo: entra na conta de demonstracao sem senha. Recusa (404) quando o modo esta desligado. */
+    /** Modo demo em portugues. */
     @Transactional(readOnly = true)
     public AuthResponse demoLogin() {
+        return demoLogin(Language.PT);
+    }
+
+    /**
+     * Modo demo: entra sem senha na conta de demonstracao do idioma pedido (portugues ou ingles).
+     * Recusa (404) quando o modo esta desligado.
+     */
+    @Transactional(readOnly = true)
+    public AuthResponse demoLogin(Language language) {
         if (!demoProperties.enabled()) {
             throw new ResourceNotFoundException("o modo demonstração está desligado");
         }
-        var user = userRepository.findByEmail(demoProperties.email())
+        var user = userRepository.findByEmail(demoProperties.emailFor(language))
                 .orElseThrow(() -> new ResourceNotFoundException("conta demo ainda não foi criada"));
         return issue(user);
+    }
+
+    /** Troca o idioma da conta: a Lumi passa a conversar, transcrever e mostrar valores nele. */
+    @Transactional
+    public UserResponse changeLanguage(UUID userId, Language language) {
+        var user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("usuário não encontrado"));
+        user.changeLanguage(language);
+        log.info("Idioma alterado: user={} language={}", userId, user.getLanguage());
+        return userMapper.toResponse(userRepository.save(user));
     }
 
     @Transactional(readOnly = true)

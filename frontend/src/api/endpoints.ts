@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { Lang } from '../i18n/language';
 import type {
   AssistantResponse, AuthResponse, BudgetStatusResponse, Category, ExpenseCategory, PageResponse,
   GoalRequest, MonthlyReport, RecurringRequest, RecurringResponse, SavingsGoalResponse, SpendingSummary,
@@ -16,13 +17,15 @@ export interface TransactionFilters {
 }
 
 export const authApi = {
-  register: (name: string, email: string, password: string) =>
-    api.post<AuthResponse>('/auth/register', { name, email, password }).then((r) => r.data),
+  register: (name: string, email: string, password: string, language: Lang) =>
+    api.post<AuthResponse>('/auth/register', { name, email, password, language }).then((r) => r.data),
   login: (email: string, password: string) =>
     api.post<AuthResponse>('/auth/login', { email, password }).then((r) => r.data),
   me: () => api.get<UserResponse>('/auth/me').then((r) => r.data),
-  /** Entra na conta de demonstracao sem senha (404 quando o modo demo esta desligado). */
-  demo: () => api.post<AuthResponse>('/auth/demo').then((r) => r.data),
+  /** Entra sem senha na conta de demonstracao do idioma (404 quando o modo demo esta desligado). */
+  demo: (lang: Lang) => api.post<AuthResponse>('/auth/demo', null, { params: { lang } }).then((r) => r.data),
+  /** Troca o idioma da conta (a Lumi passa a conversar nele). */
+  setLanguage: (language: Lang) => api.put<UserResponse>('/auth/me/language', { language }).then((r) => r.data),
   /** Só o servidor apaga o cookie HttpOnly do token. */
   logout: () => api.post<void>('/auth/logout').then((r) => r.data),
   linkPhone: (phone: string) => api.put<UserResponse>('/auth/me/phone', { phone }).then((r) => r.data),

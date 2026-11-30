@@ -1,6 +1,7 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { TransactionResponse } from '../api/types';
 import { money } from '../utils/format';
+import { tr } from '../i18n/language';
 
 /** Gastos por dia do mes, somados no cliente a partir da lista de transacoes. */
 export function DailyChart({ transactions, month }: { transactions: TransactionResponse[]; month: string }) {
@@ -21,8 +22,8 @@ export function DailyChart({ transactions, month }: { transactions: TransactionR
                tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
         <Tooltip
           cursor={{ fill: 'rgba(124, 92, 255, 0.12)' }}
-          formatter={(value) => [money(Number(value)), 'gasto no dia']}
-          labelFormatter={(label) => `dia ${label}`}
+          formatter={(value) => [money(Number(value)), tr('gasto no dia', 'spent that day')]}
+          labelFormatter={(label) => tr(`dia ${label}`, `day ${label}`)}
           contentStyle={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)' }}
         />
         <Bar dataKey="total" fill="var(--accent)" radius={[6, 6, 0, 0]} />

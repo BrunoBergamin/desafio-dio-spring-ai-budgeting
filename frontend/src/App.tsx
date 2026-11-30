@@ -10,8 +10,11 @@ import { RecurringPage } from './pages/RecurringPage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import { BudgetsPage } from './pages/BudgetsPage';
 import { WhatsAppPage } from './pages/WhatsAppPage';
+import { useLang } from './i18n/language';
 
 export default function App() {
+  // Quando o idioma muda, a arvore toda desenha de novo (textos, moeda e datas)
+  useLang();
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />

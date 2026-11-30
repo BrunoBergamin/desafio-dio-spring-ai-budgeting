@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import type { ProblemDetail } from './types';
+import { tr } from '../i18n/language';
 
 /**
  * O token nao passa mais pelo JavaScript: ele chega num cookie HttpOnly que o navegador guarda e
@@ -22,13 +23,13 @@ api.interceptors.response.use(
 );
 
 /** Extrai uma mensagem legivel de um erro da API (ProblemDetail) ou de rede. */
-export function errorMessage(error: unknown, fallback = 'Algo deu errado. Tente de novo.'): string {
+export function errorMessage(error: unknown, fallback = tr('Algo deu errado. Tente de novo.', 'Something went wrong. Please try again.')): string {
   if (axios.isAxiosError<ProblemDetail>(error)) {
     const data = error.response?.data;
     if (data?.errors) return Object.values(data.errors).join('; ');
     if (data?.detail) return data.detail;
     if (data?.title) return data.title;
-    if (!error.response) return 'Não foi possível falar com o servidor. Ele está rodando?';
+    if (!error.response) return tr('Não foi possível falar com o servidor. Ele está rodando?', 'Could not reach the server. Is it running?');
   }
   return fallback;
 }

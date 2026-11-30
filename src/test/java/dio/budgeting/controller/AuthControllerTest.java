@@ -2,6 +2,7 @@ package dio.budgeting.controller;
 
 import dio.budgeting.dto.response.AuthResponse;
 import dio.budgeting.dto.response.UserResponse;
+import dio.budgeting.entity.Language;
 import dio.budgeting.exception.BusinessException;
 import dio.budgeting.exception.InvalidCredentialsException;
 import dio.budgeting.security.AppUserDetailsService;
@@ -21,6 +22,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -135,12 +137,48 @@ class AuthControllerTest {
 
     @Test
     void should_sendTheCookie_when_enteringTheDemoAccount() throws Exception {
-        when(authService.demoLogin()).thenReturn(AuthResponse.bearer("token-demo", 28800,
+        when(authService.demoLogin(Language.PT)).thenReturn(AuthResponse.bearer("token-demo", 28800,
                 new UserResponse(UUID.fromString(USER_ID), "Bruno (demo)", "demo@lumi.local", null)));
 
         mockMvc.perform(post("/api/auth/demo"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("lumi_token=token-demo")));
+    }
+
+    @Test
+    void should_enterTheEnglishDemoAccount_when_langIsEn() throws Exception {
+        when(authService.demoLogin(Language.EN)).thenReturn(AuthResponse.bearer("token-en", 28800,
+                new UserResponse(UUID.fromString(USER_ID), "Alex (demo)", "demo-en@lumi.local", null,
+                        Language.EN)));
+
+        mockMvc.perform(post("/api/auth/demo").param("lang", "en"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.language").value("en"));
+    }
+
+    @Test
+    @WithMockUser(username = USER_ID)
+    void should_changeTheLanguage_when_authenticated() throws Exception {
+        when(authService.changeLanguage(UUID.fromString(USER_ID), Language.EN))
+                .thenReturn(new UserResponse(UUID.fromString(USER_ID), "Bruno", "bruno@email.com", null,
+                        Language.EN));
+
+        mockMvc.perform(put("/api/auth/me/language")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"language": "en"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.language").value("en"));
+    }
+
+    @Test
+    @WithMockUser(username = USER_ID)
+    void should_rejectMissingLanguage() throws Exception {
+        mockMvc.perform(put("/api/auth/me/language")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

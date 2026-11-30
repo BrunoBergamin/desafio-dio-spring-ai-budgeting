@@ -1,5 +1,6 @@
 package dio.budgeting.service;
 
+import dio.budgeting.entity.Language;
 import dio.budgeting.tool.ToolUser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
@@ -11,8 +12,9 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
+import java.util.EnumMap;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Toda a conversa com o Spring AI passa por aqui: system prompt com a data de hoje,
@@ -22,35 +24,44 @@ import java.util.Map;
 @Component
 public class LumiChat {
 
-    private static final DateTimeFormatter TODAY_FORMAT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd (EEEE)", Locale.forLanguageTag("pt-BR"));
-
     private final ChatClient chatClient;
     private final ChatMemory chatMemory;
-    private final Resource systemPrompt;
+    private final Map<Language, Resource> systemPrompts;
     private final Clock clock;
 
     public LumiChat(ChatClient chatClient,
                     ChatMemory chatMemory,
-                    @Value("classpath:prompts/system-message.st") Resource systemPrompt,
+                    @Value("classpath:prompts/system-message.st") Resource portuguesePrompt,
+                    @Value("classpath:prompts/system-message-en.st") Resource englishPrompt,
                     Clock clock) {
         this.chatClient = chatClient;
         this.chatMemory = chatMemory;
-        this.systemPrompt = systemPrompt;
+        this.systemPrompts = new EnumMap<>(Map.of(Language.PT, portuguesePrompt, Language.EN, englishPrompt));
         this.clock = clock;
     }
 
-    public String answer(java.util.UUID userId, String conversationKey, String message) {
+    /** Conversa em portugues, o idioma original do projeto. */
+    public String answer(UUID userId, String conversationKey, String message) {
+        return answer(userId, Language.PT, conversationKey, message);
+    }
+
+    /**
+     * O idioma escolhe o system prompt (que diz em que lingua responder e em que moeda falar) e o formato
+     * da data de hoje ("2026-11-29 (domingo)" ou "2026-11-29 (Sunday)").
+     */
+    public String answer(UUID userId, Language language, String conversationKey, String message) {
+        var lang = language == null ? Language.PT : language;
+        var today = LocalDate.now(clock).format(DateTimeFormatter.ofPattern("yyyy-MM-dd (EEEE)", lang.locale()));
         var answer = dropRepeatedOpening(chatClient.prompt()
-                .system(system -> system.text(systemPrompt).param("today", LocalDate.now(clock).format(TODAY_FORMAT)))
+                .system(system -> system.text(systemPrompts.get(lang)).param("today", today))
                 .toolContext(Map.of(ToolUser.USER_ID, userId))
                 .advisors(advisors -> advisors.param(ChatMemory.CONVERSATION_ID, conversationKey))
                 .user(message)
                 .call()
                 .content());
         // O conteudo da conversa e dado financeiro pessoal: em INFO fica so o tamanho, o texto vai para DEBUG
-        log.info("[lumi] user={} conversa={} pergunta={} chars | resposta={} chars",
-                userId, conversationKey, message.length(), answer == null ? 0 : answer.length());
+        log.info("[lumi] user={} idioma={} conversa={} pergunta={} chars | resposta={} chars",
+                userId, lang.code(), conversationKey, message.length(), answer == null ? 0 : answer.length());
         log.debug("[lumi] pergunta='{}' | resposta='{}'", message, answer);
         return answer;
     }

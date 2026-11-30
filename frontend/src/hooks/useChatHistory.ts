@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { tr } from '../i18n/language';
 
 export interface ChatMessage {
   id: number;
@@ -14,7 +15,10 @@ const KEY = (conversation: string, userId: string) => `lumi.chat.${userId}.${con
 const welcome = (): ChatMessage => ({
   id: 1,
   role: 'lumi',
-  text: 'Oi! Eu sou a Lumi. Fale, escreva ou envie um áudio (até os do WhatsApp) com um gasto ou uma receita, tipo "gastei 45 reais no mercado" ou "recebi 5200 de salário". Também dá para perguntar "quanto gastei este mês?" e "sobrou quanto?".',
+  text: tr(
+    'Oi! Eu sou a Lumi. Fale, escreva ou envie um áudio (até os do WhatsApp) com um gasto ou uma receita, tipo "gastei 45 reais no mercado" ou "recebi 5200 de salário". Também dá para perguntar "quanto gastei este mês?" e "sobrou quanto?".',
+    'Hi! I\'m Lumi. Talk, type or send an audio (even WhatsApp voice notes) with an expense or some income, like "I spent 45 dollars on groceries" or "I got my 3800 dollar salary". You can also ask "how much did I spend this month?" and "how much is left?".',
+  ),
   at: new Date().toISOString(),
 });
 
@@ -54,7 +58,7 @@ export function useChatHistory(conversation: string, userId: string) {
   }, []);
 
   const reset = useCallback(() => {
-    setMessages([{ ...welcome(), text: 'Conversa nova. O que você gastou?' }]);
+    setMessages([{ ...welcome(), text: tr('Conversa nova. O que você gastou?', 'New chat. What did you spend?') }]);
   }, []);
 
   return { messages, push, patch, reset };
